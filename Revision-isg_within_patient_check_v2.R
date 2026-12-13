@@ -18,9 +18,6 @@
 #     myeloid) and (ii) a per-patient depth / clean-fraction comparison between target
 #     and other cells (ambient RNA matters more in low-UMI cells, and "clean" status
 #     depends on sequencing depth).
-#
-# Usage: load your Seurat object, edit PARAMETERS, then source().
-# Not tested in this environment (R was unavailable); expect to fix small typos.
 ###############################################################################
 
 suppressPackageStartupMessages({
