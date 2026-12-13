@@ -8,9 +8,6 @@
 #   4. Per-patient subcluster fractions, pooled primary-vs-met comparison
 #   5. Same comparison restricted to the one dataset that has both sites
 #   (optional) per-subcluster LISI summary added to the recurrence table
-#
-# Usage: load your Seurat object, edit the PARAMETERS block, then source().
-# Decide the thresholds BEFORE looking at which subclusters pass them.
 ###############################################################################
 
 suppressPackageStartupMessages({
