@@ -1,13 +1,4 @@
-## Step 0: Preparing for SeuratIntegrate (not needed if running scVI via python, only go through step 0 if using the R wrapper SeuratIntegrate)
-
-## run the following ONCE to set your conda environment with scvi installed
-file.edit(".Renviron")
-## Once in file, enter in then save: 
-RETICULATE_PYTHON=/Users/alfred/micromamba/envs/scvi_env/bin/python
-RETICULATE_AUTOCONFIGURE=FALSE
-OMP_NUM_THREADS=1
-MKL_NUM_THREADS=1
-
+## Step 0: Preparing for SeuratIntegrate
 # Python / scVI initialization (should restart R session)
 Sys.getenv("RETICULATE_PYTHON") #to test
 library(reticulate)
@@ -417,6 +408,7 @@ DimPlot(Integrated, reduction = "umap.scvi", group.by = "sample", combine = FALS
 DimPlot(Integrated, reduction = "umap.scvi", group.by = "Tissue_Type", combine = FALSE, label.size = 2)
 DimPlot(Integrated, reduction = "umap.scvi", group.by = "scvi_clusters", combine = FALSE, label.size = 2, label = TRUE)
 DimPlot(Integrated, reduction = "umap.scvi", group.by = "SCEVAN.Malignancy", combine = FALSE, label.size = 2)
+DimPlot(Integrated, reduction = "umap.scvi", group.by = "cell2loc_labels", combine = FALSE, label.size = 2, label = TRUE)
 ?DimPlot
 
 #Step 7: cell type annotation
@@ -433,7 +425,7 @@ FeaturePlot(Integrated, features = c("MS4A2", "TPSB2", "TPSAB1", "CPA3"), reduct
 FeaturePlot(Integrated, features = c("MYLPF", "MYL1", "DES", "MYBPC2"), reduction = "umap.scvi") #myoblast
 FeaturePlot(Integrated, features = c("ACTA2", "RGS5", "PDGFRB", "NOTCH3", "MYL9", "TAGLN", "RGS5"), reduction = "umap.scvi") #pericytes
 FeaturePlot(Integrated, features = c("CXCL12", "SFRP2", "MME"), reduction = "umap.scvi") #MSC (mesenchymal stem cells)
-FeaturePlot(Integrated, features = c(), reduction = "umap.scvi")
+FeaturePlot(Integrated, features = c("AGTR1", "AT2"), reduction = "umap.scvi")
 
 
 
@@ -517,16 +509,24 @@ Integrated[["cell_type_annotated"]] <- Idents(Integrated) #update cell_type
 cell_types <- as.data.frame(Integrated$cell_type_annotated)
 OS_subtypes <- as.data.frame(malignant$malignant.scvi.clusters)
 
+#shorter names
+Integrated <- RenameIdents(Integrated,
+                           "Non-malignant mesenchymal/stromal population" = "N-M Mesenchymal", 
+                           "Alveolar epithelial cells (Lung)" = "Lung",
+                           "Plasmacytoid dendritic cells (pDCs)" = "pDCs",
+                           "Mesenchymal Stem Cell" = "MSCs")
+Integrated[["cell_type_short"]] <- Idents(Integrated)
+
 #Step 7: Compile cell-type markers and generate heatmap + dot plot
-marker_genes <- c("SFTA3", "SFTPB", "SFTPC", "ROS1", "ITGB6", "GPRC5A", #Alveolar epithelial cells (Lung)
+marker_genes <- c("SFTA3", "SFTPB", "ROS1", "ITGB6", #Alveolar epithelial cells (Lung)
                   "CLEC4C", "LILRA4", "IL3RA", #pDCs
-                  "HBD", "HBB", "HBA1", "HBA2", "AHSP", "CA1", #erythrocytes
-                  "CD74", "CD14", "FCGR3A", "LYZ", "CD163", "MS4A7", "S100A9", "APOE", "C1QA", "CD68", #Myeloid
-                  "COL1A1", "CDH11", "RUNX2", "IBSP", "CLEC11A", "ALPL", "SATB2", #osteoblasts
-                  "IL7R", "CD3D", "NKG7", "CD3E", "GZMK", "GZMA", "TRAC", "CD3G", "TRBC1", #T/NK
-                  "CTSK", "MMP9", "ACP5", #osteoclasts
-                  "PECAM1", "VWF", "EGFL7", "CDH5", "CLDN5", "CD34", "CAV1", "CLEC14A", "PLVAP", #endothelial
                   "CXCL12", "SFRP2", "MME", #MSCs
+                  "HBD", "HBB", "HBA1", #erythrocytes
+                  "CD14", "FCGR3A", "LYZ", "CD163", #Myeloid
+                  "COL1A1", "CDH11", "RUNX2", "IBSP", #osteoblasts
+                  "IL7R", "CD3D", "NKG7", "CD3E", #T/NK
+                  "CTSK", "MMP9", "ACP5", #osteoclasts
+                  "PECAM1", "VWF", "EGFL7", "CDH5", #endothelial
                   "JCHAIN", "IGHG1", "IGLC2", "IGHG4", #plasma
                   "MS4A2", "TPSB2", "TPSAB1", "CPA3", #mast cells
                   "CD79A", "MS4A1", "IGHM", "CD19", "BANK1", #B cells
@@ -537,9 +537,35 @@ markers_heatmap <- DoHeatmap(Integrated, features = marker_genes, group.by = "ce
   ggtitle("Cell-type gene markers")+theme(axis.text.y = element_text(size = 3))
 ggsave("marker_heatmap.pdf", markers_heatmap, width = 12, height = 10)
 
-markers_dotplot <- DotPlot(Integrated, features = marker_genes, group.by = "cell_type_annotated") + RotatedAxis() + ggtitle("Top cluster markers")+
+markers_dotplot <- DotPlot(Integrated, features = marker_genes, group.by = "cell_type_short") + RotatedAxis() + ggtitle("Top cluster markers")+
   theme(axis.text.x = element_text(size = 4, angle = 90, hjust = 1))
-ggsave("marker_dotplot.pdf", markers_dotplot, width = 12, height = 8)
+ggsave("marker_dotplot2.pdf", markers_dotplot, width = 12, height = 8)
+
+#dotplot v2
+markers_dotplot <- DotPlot(
+  Integrated,
+  features = marker_genes,
+  group.by = "cell_type_short"
+) +
+  ggtitle("Top cluster markers") +
+  theme(
+    axis.text.x = element_text(
+      size = 9,
+      angle = 45,
+      hjust = 1,
+      vjust = 1
+    ),
+    axis.text.y = element_text(size = 9),
+    axis.title = element_text(size = 11),
+    plot.title = element_text(size = 14, face = "bold")
+  )
+
+ggsave(
+  "marker_dotplot2.png",
+  markers_dotplot,
+  width = 14,
+  height = 8
+)
 
 stromal_mark <- FindMarkers(Integrated, ident.1 = "Non-malignant mesenchymal/stromal population", min.pct = 0.25)
 epithelial_mark <- FindMarkers(Integrated, ident.1 = "Alveolar epithelial cells (Lung)", min.pct = 0.25)
@@ -561,8 +587,12 @@ markers <- FindAllMarkers(
   only.pos = TRUE,
   logfc.threshold = 0.25,
   min.pct = 0.1,
-  group.by = "cell_type_annotated"
+  group.by = "cell_type_annotated",
+  
 )
+markers <- markers[
+  markers$p_val_adj < 0.05,
+] #filter by p value
 write.csv(markers, "cell_type_markers.csv", row.names = FALSE)
 
 #Step 8: Subclustering malignant osteoblast population
@@ -650,6 +680,25 @@ DotPlot(malignant, features = marker_genes) + RotatedAxis() + ggtitle("Selected 
   theme(axis.text.x = element_text(size = 3, angle = 90, hjust = 1))
 DoHeatmap(malignant, features = marker_genes, size = 3) +
   ggtitle("Top cluster markers")+theme(axis.text.y = element_text(size = 3))
+
+#Plotting proportion of patients for each subcluster
+# A. Pull cluster and patient columns from metadata
+#    Replace "subcluster" and "patient" with your actual column names
+#    (check colnames(seurat_obj@meta.data) if unsure)
+meta_df <- malignant@meta.data %>%
+  select(cluster = malignant.scvi.clusters, patient = sample) %>%  # adjust column names
+  as_tibble()
+
+# B. Count cells per cluster-patient combination
+df_long <- meta_df %>%
+  count(cluster, patient, name = "n_cells")
+
+# C. Convert to percentage within each cluster
+df_pct <- df_long %>%
+  group_by(cluster) %>%
+  mutate(pct = n_cells / sum(n_cells)) %>%
+  ungroup()
+rm(df_long)
 
 # D. Plot
 library(RColorBrewer)
